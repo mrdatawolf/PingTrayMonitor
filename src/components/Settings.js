@@ -13,6 +13,7 @@ export default function Settings({ onSaved }) {
   const [testing, setTesting] = useState(false);
   const [autostart, setAutostartState] = useState(false);
   const [autostartLoading, setAutostartLoading] = useState(false);
+  const [lcd, setLcdState] = useState({ enabled: false, status: 'Off' });
   const setStoreSettings = useSettingsStore((s) => s.setSettings);
   const storeSettings = useSettingsStore((s) => s);
   const mode = useSettingsStore((s) => s.theme);
@@ -31,6 +32,15 @@ export default function Settings({ onSaved }) {
   useEffect(() => {
     runtime.getAutostart().then(setAutostartState);
   }, []);
+
+  // Its status changes by itself, as the display is found or unplugged.
+  useEffect(() => {
+    if (!isElectron) return undefined;
+    const refresh = () => runtime.getLcd().then(setLcdState);
+    refresh();
+    const timer = setInterval(refresh, 2000);
+    return () => clearInterval(timer);
+  }, [isElectron]);
 
   async function toggleAutostart(checked) {
     setAutostartLoading(true);
@@ -182,6 +192,15 @@ export default function Settings({ onSaved }) {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
           <span style={{ fontSize: 12, color: c.textBody }}>Start automatically when you log in</span>
           <Switch checked={autostart} loading={autostartLoading} onChange={toggleAutostart} size="small" />
+        </div>
+      )}
+      {isElectron && (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+          <span style={{ fontSize: 12, color: c.textBody }}>
+            Show status on an Arduino LCD
+            {lcd.enabled && <div style={{ fontSize: 11, color: c.textTertiary }}>{lcd.status}</div>}
+          </span>
+          <Switch checked={lcd.enabled} onChange={(on) => runtime.setLcd(on).then(setLcdState)} size="small" />
         </div>
       )}
       <Divider style={{ borderColor: c.borderSubtle, margin: '4px 0 16px' }} />

@@ -25,6 +25,10 @@ contextBridge.exposeInMainWorld('electron', {
   getAutostart: () => ipcRenderer.invoke('autostart:get'),
   setAutostart: (enabled) => ipcRenderer.invoke('autostart:set', enabled),
 
+  // Arduino LCD: { enabled, status }
+  getLcd: () => ipcRenderer.invoke('lcd:get'),
+  setLcd: (enabled) => ipcRenderer.invoke('lcd:set', enabled),
+
   // Light / dark mode
   getTheme: () => ipcRenderer.invoke('theme:get'),
   setTheme: (mode) => ipcRenderer.invoke('theme:set', mode),

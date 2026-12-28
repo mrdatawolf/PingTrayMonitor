@@ -6,6 +6,8 @@ import squirrelStartup from 'electron-squirrel-startup';
 import { icons } from './icons';
 import { createMqttRuntime, aggregateItemsStatus } from '../src/lib/mqttClient.js';
 import { createHistoryStore } from './historyStore.js';
+import { createLcdController } from './lcd/controller.mjs';
+import lcdDrawSource from './lcd/draw.js?raw';
 
 // Only present in a dev checkout (gitignored, never packaged into a
 // distributed build) — silently a no-op otherwise, leaving persisted
@@ -28,6 +30,7 @@ const SETTINGS_FILE = path.join(app.getPath('userData'), 'settings.json');
 
 const DEFAULT_SETTINGS = {
   theme: 'dark',
+  lcdEnabled: false, // show status on an Arduino LCD (electron/lcd)
   removedTopics: [],
   acknowledgedTopics: [], // topicKeys marked "seen" — survive restarts until the item next reports OK
   mqttHost: '24.121.212.206',
@@ -427,6 +430,14 @@ const runtime = createMqttRuntime(settings, settings.removedTopics || [], {
   onProcessStatusChange: sendProcessNotification,
 }, settings.acknowledgedTopics || []);
 
+// ─── Arduino LCD ──────────────────────────────────────────────────────────────
+
+const lcd = createLcdController({
+  getState: () => ({ items: currentItems, connectionState: currentConnectionState }),
+  drawSource: lcdDrawSource,
+  log: logEvent,
+});
+
 // ─── App lifecycle ─────────────────────────────────────────────────────────────
 
 app.whenReady().then(() => {
@@ -438,6 +449,8 @@ app.whenReady().then(() => {
   // Load the details popup in the background now so the first tray click
   // shows a page that has already rendered (and been health-checked).
   createWindow();
+
+  if (settings.lcdEnabled) lcd.setEnabled(true);
 
   // Sleep isn't a clean stop for the recorder: mark it so the History view
   // shows the gap, then resume with the current broker state.
@@ -455,7 +468,17 @@ app.whenReady().then(() => {
 
 app.on('before-quit', () => { isQuitting = true; });
 app.on('window-all-closed', () => {});
-app.on('will-quit', () => {
+
+// Quitting waits for the LCD: its last picture would otherwise stay up, and
+// Electron crashes if it exits while the serial port is closing.
+let lcdStopped = false;
+app.on('will-quit', (e) => {
+  if (!lcdStopped) {
+    e.preventDefault();
+    // Not right away: Electron ignores quit() until this one is cancelled.
+    lcd.stop().catch(() => {}).finally(() => { lcdStopped = true; setImmediate(() => app.quit()); });
+    return;
+  }
   runtime.end();
   history.stop();
 });
@@ -520,6 +543,14 @@ ipcMain.handle('shell:openExternal', (_e, url) => shell.openExternal(url));
 
 ipcMain.handle('autostart:get', () => getAutostart());
 ipcMain.handle('autostart:set', (_e, enabled) => ({ ok: true, enabled: setAutostart(!!enabled) }));
+
+ipcMain.handle('lcd:get', () => lcd.getStatus());
+ipcMain.handle('lcd:set', (_e, enabled) => {
+  settings = { ...settings, lcdEnabled: !!enabled };
+  saveSettings(settings);
+  lcd.setEnabled(settings.lcdEnabled);
+  return lcd.getStatus();
+});
 
 ipcMain.handle('theme:get', () => settings.theme || 'dark');
 ipcMain.handle('theme:set', (_e, mode) => {

@@ -147,3 +147,14 @@ export async function setAutostart(enabled) {
   if (isElectron) return window.electron.setAutostart(enabled);
   return { ok: true, enabled: false };
 }
+
+// The Arduino LCD, which only the desktop app can drive: { enabled, status }.
+export async function getLcd() {
+  if (isElectron) return window.electron.getLcd();
+  return { enabled: false, status: 'Off' };
+}
+
+export async function setLcd(enabled) {
+  if (isElectron) return window.electron.setLcd(enabled);
+  return { enabled: false, status: 'Off' };
+}
