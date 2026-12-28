@@ -220,6 +220,23 @@ Which subjects "ping this server's site" is set per source in Settings
 than one (e.g. fiber + backup link), the site counts as reachable if any of
 them is up.
 
+### Arduino LCD (desktop app)
+
+**Settings → Show status on an Arduino LCD** mirrors the status on a 480x320
+LCD shield on an Arduino Uno running the
+[Super13](https://github.com/mrdatawolf/Super13) screen sketch. It uses the
+same rules as the tray icon:
+
+- **Something is red:** the red items, why, and for how long. A `+` after the
+  time means it was already down when the app started.
+- **Nothing is red:** tiles with each check's latest value, warnings first.
+- **Broker unreachable or connecting:** says so instead of showing old data.
+
+The Uno is found by its USB ID. On Linux your user needs access to serial
+ports (usually the `dialout` group). `npm run lcd:test` draws a test picture;
+turn the setting off first, as only one program can use the Uno at a time.
+The Windows installer doesn't include the serial library yet.
+
 ### Stale Entry Cleanup
 
 If an entry's underlying check hasn't reported in over 24 hours, it's
