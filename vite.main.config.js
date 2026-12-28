@@ -11,7 +11,7 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
-      external: ['electron', ...builtinModules, 'bufferutil', 'utf-8-validate'],
+      external: ['electron', ...builtinModules, 'bufferutil', 'utf-8-validate', 'serialport'],
     },
   },
 });
