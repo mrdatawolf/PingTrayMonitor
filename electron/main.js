@@ -7,6 +7,7 @@ import { icons } from './icons';
 import { createMqttRuntime, aggregateItemsStatus } from '../src/lib/mqttClient.js';
 import { createHistoryStore } from './historyStore.js';
 import { createLcdController } from './lcd/controller.mjs';
+import { HISTORY_MS } from './lcd/history.mjs';
 import lcdDrawSource from './lcd/draw.js?raw';
 
 // Only present in a dev checkout (gitignored, never packaged into a
@@ -434,6 +435,9 @@ const runtime = createMqttRuntime(settings, settings.removedTopics || [], {
 
 const lcd = createLcdController({
   getState: () => ({ items: currentItems, connectionState: currentConnectionState }),
+  getHistory: () => history.query({
+    rangeMs: HISTORY_MS, hidden: runtime.getSnapshot().removedTopics.map((r) => r.topicKey),
+  }),
   drawSource: lcdDrawSource,
   log: logEvent,
 });

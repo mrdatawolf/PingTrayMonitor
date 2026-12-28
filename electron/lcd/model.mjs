@@ -5,8 +5,9 @@ import {
   summarizeItems, effectiveItemStatus, computeConnectionStatus, isStale,
 } from '../../src/lib/connectionStatus.js';
 
-export const RED_ROWS = 5;
+export const PROBLEM_ROWS = 5;
 export const TILES = 12;
+export const HISTORY_ROWS = 3;
 const PAGE_MS = 8000;
 
 export function formatDuration(ms) {
@@ -22,7 +23,9 @@ const nameOf = (item) => item.payload?.label || item.payload?.id || item.sourceL
 
 function reasonFor(item, now) {
   const p = item.payload || {};
-  if (item.messageType === 'process_status') return p.detail || 'Reported an error';
+  if (item.messageType === 'process_status') {
+    return p.detail || (item.computedStatus === 'red' ? 'Reported an error' : 'Reported a warning');
+  }
   if (isStale(item, now)) {
     const at = Date.parse(p.checkedAt || item.lastReceivedTracked || p.lastReceived);
     return Number.isNaN(at) ? 'Never reported' : `No report for ${formatDuration(now - at)}`;
@@ -60,29 +63,37 @@ function subjectValue(subject, now) {
 }
 
 const SERVER_VALUES = { green: 'Online', yellow: 'Checks missing', red: 'Internet down', brown: 'Not reporting' };
-const TILE_ORDER = ['orange', 'yellow', 'brown', 'green', 'blue', 'grey'];
+const PROBLEM_ORDER = ['red', 'orange', 'yellow'];
+const TILE_ORDER = ['brown', 'green', 'blue', 'grey'];
 
-function page(list, size, now) {
-  const pages = Math.max(1, Math.ceil(list.length / size));
-  const at = Math.floor(now / PAGE_MS) % pages;
+const levelOf = (status) => (status === 'red' ? 'down' : PROBLEM_ORDER.includes(status) ? 'warning' : null);
+
+const pageAt = (now) => Math.floor(now / PAGE_MS);
+const pageCount = (list, size) => Math.max(1, Math.ceil(list.length / size));
+
+function page(list, size, n) {
+  const pages = pageCount(list, size);
+  const at = n % pages;
   return { shown: list.slice(at * size, (at + 1) * size), page: at + 1, pages };
 }
 
 export function createLcdModel() {
-  // key → when it went red. `exact` is false if it already was when first
-  // seen, so that the time is only a minimum.
-  const redSince = new Map();
+  // key → since when it's been down, or a warning. `exact` is false if it
+  // already was when first seen, so that the time is only a minimum.
+  const since = new Map();
   const known = new Set();
 
   function track(entries, now) {
     for (const { key, status } of entries) {
-      if (status !== 'red') redSince.delete(key);
-      else if (!redSince.has(key)) redSince.set(key, { at: now, exact: known.has(key) });
+      const level = levelOf(status);
+      if (!level) since.delete(key);
+      else if (since.get(key)?.level !== level) since.set(key, { level, at: now, exact: known.has(key) });
       known.add(key);
     }
   }
 
-  return function build(items, connectionState, now) {
+  // `history` is from historyRows (history.mjs), or empty while there is none.
+  return function build(items, connectionState, now, history = []) {
     const clock = new Date(now).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     // Old data must never look healthy, so nothing is shown from it.
     if (connectionState === 'black') return { screen: 'message', tone: 'red', title: 'Broker unreachable', detail: 'Trying to reconnect', clock };
@@ -97,7 +108,7 @@ export function createLcdModel() {
       })),
       ...sum.servers.map((s) => ({
         key: s.topicKey, name: s.label, value: SERVER_VALUES[s.status], status: s.status,
-        reason: 'Site internet looks down',
+        reason: s.status === 'red' ? 'Site internet looks down' : `Not reporting: ${s.missing.map((c) => c.label).join(', ')}`,
       })),
       ...sum.regularItems.map((i) => {
         const status = effectiveItemStatus(i, now);
@@ -113,32 +124,47 @@ export function createLcdModel() {
       other: count('blue', 'brown', 'grey'),
     };
 
-    if (counts.red) {
-      const red = entries.filter((e) => e.status === 'red')
-        .sort((a, b) => redSince.get(b.key).at - redSince.get(a.key).at || a.name.localeCompare(b.name));
-      const { shown, ...paging } = page(red, RED_ROWS, now);
+    const problems = entries.filter((e) => levelOf(e.status));
+    if (problems.length) {
+      problems.sort((a, b) => PROBLEM_ORDER.indexOf(a.status) - PROBLEM_ORDER.indexOf(b.status)
+        || since.get(b.key).at - since.get(a.key).at || a.name.localeCompare(b.name));
+      const { shown, ...paging } = page(problems, PROBLEM_ROWS, pageAt(now));
       return {
-        screen: 'red', clock, counts, ...paging,
+        screen: 'problems', clock, counts, ...paging,
+        tone: counts.red ? 'red' : 'orange',
+        title: [
+          counts.red && `${counts.red} down`,
+          counts.yellow && `${counts.yellow} warning${counts.yellow === 1 ? '' : 's'}`,
+        ].filter(Boolean).join(', '),
         rows: shown.map((e) => {
-          const since = redSince.get(e.key);
+          const { at, exact } = since.get(e.key);
           return {
             name: e.name,
+            status: e.status,
             detail: e.source && e.source !== e.name ? `${e.source}: ${e.reason}` : e.reason,
-            time: formatDuration(now - since.at) + (since.exact ? '' : '+'),
+            time: formatDuration(now - at) + (exact ? '' : '+'),
           };
         }),
       };
     }
 
+    // Nothing is wrong: every tile, then every history row, and again.
     const tiles = entries.sort((a, b) =>
       TILE_ORDER.indexOf(a.status) - TILE_ORDER.indexOf(b.status) || a.name.localeCompare(b.name));
-    const { shown, ...paging } = page(tiles, TILES, now);
+    const tilePages = pageCount(tiles, TILES);
+    const pages = tilePages + (history.length ? pageCount(history, HISTORY_ROWS) : 0);
+    const at = pageAt(now) % pages;
+    const general = { clock, counts, page: at + 1, pages, tone: sum.aggregate };
+    if (at >= tilePages) {
+      return {
+        ...general, screen: 'history', title: 'Last 24 hours',
+        rows: page(history, HISTORY_ROWS, at - tilePages).shown,
+      };
+    }
     return {
-      screen: 'tiles', clock, counts, ...paging,
-      tone: sum.aggregate,
-      title: counts.yellow ? `${counts.yellow} warning${counts.yellow === 1 ? '' : 's'}`
-        : sum.aggregate === 'green' ? 'All systems OK' : 'No current data',
-      tiles: shown.map(({ name, value, status }) => ({ name, value, status })),
+      ...general, screen: 'tiles',
+      title: sum.aggregate === 'green' ? 'All systems OK' : 'No current data',
+      tiles: page(tiles, TILES, at).shown.map(({ name, value, status }) => ({ name, value, status })),
     };
   };
 }

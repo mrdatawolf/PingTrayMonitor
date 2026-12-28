@@ -3,7 +3,7 @@
 /* eslint-disable no-unused-vars */
 const COLORS = {
   red: '#ff4d4f', orange: '#fa8c16', yellow: '#faad14', green: '#52c41a',
-  blue: '#4096ff', brown: '#a8703a', grey: '#7a7a7a',
+  blue: '#4096ff', brown: '#a8703a', grey: '#7a7a7a', silent: '#a8703a',
 };
 const INK = '#f2f5f7', DIM = '#9aa5b1', PANEL = '#20262d';
 const canvas = document.createElement('canvas');
@@ -54,17 +54,41 @@ const screens = {
     if (m.clock) text(m.clock, w / 2, h - 40, 20, DIM, { align: 'center' });
   },
 
-  red(m) {
-    header(m, `${m.counts.red} down`, '#b3202a', '#ffffff');
+  problems(m) {
+    header(m, m.title, m.tone === 'red' ? '#b3202a' : COLORS.orange, m.tone === 'red' ? '#ffffff' : '#101010');
+    // The fewer there are, the bigger.
+    const n = m.pages > 1 ? 5 : m.rows.length;
+    const [step, name, detail] = n <= 2 ? [125, 34, 21] : n === 3 ? [83, 27, 18] : [50, 20, 14];
     m.rows.forEach((r, i) => {
-      const y = 45 + i * 50;
+      const y = 45 + i * step, h = step - 4, color = COLORS[r.status];
       g.fillStyle = PANEL;
-      g.fillRect(6, y, canvas.width - 12, 46);
-      g.fillStyle = COLORS.red;
-      g.fillRect(6, y, 7, 46);
-      text(r.name, 22, y + 15, 20, INK, { bold: true, max: 350 });
-      text(r.detail, 22, y + 35, 14, DIM, { max: 350 });
-      text(r.time, canvas.width - 14, y + 23, 20, COLORS.red, { align: 'right', bold: true });
+      g.fillRect(6, y, canvas.width - 12, h);
+      g.fillStyle = color;
+      g.fillRect(6, y, 7, h);
+      text(r.time, canvas.width - 14, y + h * 0.33, name, color, { align: 'right', bold: true });
+      const timeWidth = g.measureText(r.time).width;
+      text(r.name, 22, y + h * 0.33, name, INK, { bold: true, max: canvas.width - 48 - timeWidth });
+      text(r.detail, 22, y + h * 0.76, detail, DIM, { max: canvas.width - 40 });
+    });
+    footer(m);
+  },
+
+  history(m) {
+    header(m, m.title, COLORS[m.tone] || COLORS.grey, m.tone === 'grey' ? '#ffffff' : '#101010');
+    m.rows.forEach((r, i) => {
+      const y = 45 + i * 83;
+      g.fillStyle = PANEL;
+      g.fillRect(6, y, canvas.width - 12, 79);
+      text(r.name, 18, y + 15, 18, INK, { bold: true, max: 340 });
+      text(r.uptime, canvas.width - 18, y + 15, 18, INK, { align: 'right', bold: true });
+      // What's left dark wasn't recorded.
+      g.fillStyle = '#000000';
+      g.fillRect(18, y + 29, canvas.width - 36, 26);
+      for (const [x, w, status] of r.strip) {
+        g.fillStyle = COLORS[status];
+        g.fillRect(18 + x, y + 29, w, 26);
+      }
+      text(r.detail, 18, y + 67, 14, DIM, { max: 444 });
     });
     footer(m);
   },
