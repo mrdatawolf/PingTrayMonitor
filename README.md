@@ -227,9 +227,11 @@ LCD shield on an Arduino Uno running the
 [Super13](https://github.com/mrdatawolf/Super13) screen sketch. It uses the
 same rules as the tray icon:
 
-- **Something is red:** the red items, why, and for how long. A `+` after the
-  time means it was already down when the app started.
-- **Nothing is red:** tiles with each check's latest value, warnings first.
+- **Something is red, orange or yellow:** only those items, red first, with why
+  and for how long. A `+` after the time means it was already like that when
+  the app started.
+- **All green:** tiles with each check's latest value, then each check's last
+  24 hours, three at a time, and around again. Dark parts weren't recorded.
 - **Broker unreachable or connecting:** says so instead of showing old data.
 
 The Uno is found by its USB ID. On Linux your user needs access to serial

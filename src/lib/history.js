@@ -26,7 +26,7 @@
 //   red (server row) — heartbeat stale AND the site was unreachable.
 //   grey — known item, unknown state
 
-import { originKeyForTopic } from './connectionStatus';
+import { originKeyForTopic } from './connectionStatus.js';
 
 export const TICK_MS = 5 * 60_000;
 // Longer than this between recorder ticks means the app crashed or the
@@ -373,7 +373,7 @@ export function buildHistory(rows, meta, { from, to, now, hidden = new Set() }) 
 }
 
 // Segments → step events (null between segments), for combineSteps.
-function segmentsToEvents(segments) {
+export function segmentsToEvents(segments) {
   const out = [];
   for (const seg of segments) {
     out.push({ t: seg.a, s: seg.s });
