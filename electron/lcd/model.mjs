@@ -8,6 +8,8 @@ import {
 export const PROBLEM_ROWS = 5;
 export const TILES = 12;
 export const HISTORY_ROWS = 3;
+// What to go through while nothing is wrong.
+export const VIEWS = ['details', 'both', 'history'];
 const PAGE_MS = 8000;
 
 export function formatDuration(ms) {
@@ -92,8 +94,9 @@ export function createLcdModel() {
     }
   }
 
-  // `history` is from historyRows (history.mjs), or empty while there is none.
-  return function build(items, connectionState, now, history = []) {
+  // `history` is from lcdHistory (history.mjs), or null while there is none;
+  // the tiles are shown then, whatever the view.
+  return function build(items, connectionState, now, history = null, view = 'both') {
     const clock = new Date(now).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     // Old data must never look healthy, so nothing is shown from it.
     if (connectionState === 'black') return { screen: 'message', tone: 'red', title: 'Broker unreachable', detail: 'Trying to reconnect', clock };
@@ -148,17 +151,19 @@ export function createLcdModel() {
       };
     }
 
-    // Nothing is wrong: every tile, then every history row, and again.
+    // Nothing is wrong: every tile, then every history row, and again, or
+    // only one of them.
     const tiles = entries.sort((a, b) =>
       TILE_ORDER.indexOf(a.status) - TILE_ORDER.indexOf(b.status) || a.name.localeCompare(b.name));
-    const tilePages = pageCount(tiles, TILES);
-    const pages = tilePages + (history.length ? pageCount(history, HISTORY_ROWS) : 0);
+    const historyPages = history && view !== 'details' ? pageCount(history.rows, HISTORY_ROWS) : 0;
+    const tilePages = historyPages && view === 'history' ? 0 : pageCount(tiles, TILES);
+    const pages = tilePages + historyPages;
     const at = pageAt(now) % pages;
     const general = { clock, counts, page: at + 1, pages, tone: sum.aggregate };
     if (at >= tilePages) {
       return {
-        ...general, screen: 'history', title: 'Last 24 hours',
-        rows: page(history, HISTORY_ROWS, at - tilePages).shown,
+        ...general, screen: 'history', title: history.title,
+        rows: page(history.rows, HISTORY_ROWS, at - tilePages).shown,
       };
     }
     return {

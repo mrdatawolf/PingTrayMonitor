@@ -372,6 +372,13 @@ export function buildHistory(rows, meta, { from, to, now, hidden = new Set() }) 
   };
 }
 
+// buildHistory's result without the unrecorded time at its start, so that the
+// bars and charts begin where recording does. Later gaps stay.
+export function trimToRecorded(history) {
+  const start = history.coverage[0]?.[0];
+  return start > history.from ? { ...history, from: start } : history;
+}
+
 // Segments → step events (null between segments), for combineSteps.
 export function segmentsToEvents(segments) {
   const out = [];

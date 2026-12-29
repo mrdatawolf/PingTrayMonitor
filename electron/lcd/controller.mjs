@@ -2,8 +2,8 @@
 // redraws when something changed, and tries again when it's unplugged.
 import { BrowserWindow } from 'electron';
 import { UnoLcd } from './uno.mjs';
-import { createLcdModel } from './model.mjs';
-import { historyRows } from './history.mjs';
+import { createLcdModel, VIEWS } from './model.mjs';
+import { lcdHistory } from './history.mjs';
 
 const TICK_MS = 1000;
 const RETRY_MS = 15_000;
@@ -20,7 +20,8 @@ export function createLcdController({ getState, getHistory, drawSource, log = ()
   let win = null;
   let shown = null;      // the model on the display, as JSON
   let retryAt = 0;
-  let history = [];
+  let view = 'both';
+  let history = null;
   let historyAt = 0;
   let timer = null;
   let work = Promise.resolve();
@@ -36,8 +37,8 @@ export function createLcdController({ getState, getHistory, drawSource, log = ()
     if (now - historyAt < HISTORY_REFRESH_MS) return;
     historyAt = now;
     getHistory()
-      .then((h) => { history = historyRows(h); })
-      .catch((err) => { history = []; log(`LCD: couldn't read the history: ${err.message}`); });
+      .then((h) => { history = lcdHistory(h); })
+      .catch((err) => { history = null; log(`LCD: couldn't read the history: ${err.message}`); });
   }
 
   async function canvasWindow() {
@@ -72,7 +73,7 @@ export function createLcdController({ getState, getHistory, drawSource, log = ()
     const now = Date.now();
     // Built even with no display, so that it knows since when things are down.
     const { items, connectionState } = getState();
-    const model = build(items, connectionState, now, history);
+    const model = build(items, connectionState, now, history, view);
     if (!lcd) {
       if (now < retryAt) return;
       setStatus('Connecting');
@@ -81,7 +82,7 @@ export function createLcdController({ getState, getHistory, drawSource, log = ()
       if (!enabled) return;
       setStatus(`Connected (${lcd.path})`);
     }
-    refreshHistory(now);
+    if (view !== 'details') refreshHistory(now);
     await show(model);
   }
 
@@ -126,7 +127,11 @@ export function createLcdController({ getState, getHistory, drawSource, log = ()
 
   return {
     setEnabled,
-    getStatus: () => ({ enabled, status }),
+    // One of VIEWS. Shows at the next tick.
+    setView: (next) => { view = VIEWS.includes(next) ? next : 'both'; },
+    // Reads the history again at the next tick.
+    reloadHistory: () => { historyAt = 0; },
+    getStatus: () => ({ enabled, status, view }),
     // Resolves when it's safe to quit.
     stop: () => Promise.race([setEnabled(false), new Promise((r) => setTimeout(r, QUIT_MS))]),
   };
