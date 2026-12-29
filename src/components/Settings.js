@@ -13,7 +13,7 @@ export default function Settings({ onSaved }) {
   const [testing, setTesting] = useState(false);
   const [autostart, setAutostartState] = useState(false);
   const [autostartLoading, setAutostartLoading] = useState(false);
-  const [lcd, setLcdState] = useState({ enabled: false, status: 'Off', view: 'both' });
+  const [lcd, setLcdState] = useState({ enabled: false, status: 'Off', view: 'both', hideFull: true });
   const [historyTrim, setHistoryTrim] = useState(false);
   const setStoreSettings = useSettingsStore((s) => s.setSettings);
   const storeSettings = useSettingsStore((s) => s);
@@ -233,6 +233,14 @@ export default function Settings({ onSaved }) {
               { label: 'History', value: 'history' },
             ]}
           />
+        </div>
+      )}
+      {isElectron && lcd.enabled && lcd.view !== 'details' && (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 16 }}>
+          <span style={{ fontSize: 12, color: c.textBody }}>
+            LCD history: only below 100% uptime
+          </span>
+          <Switch checked={lcd.hideFull} onChange={(on) => runtime.setLcdHideFull(on).then(setLcdState)} size="small" />
         </div>
       )}
       <Divider style={{ borderColor: c.borderSubtle, margin: '4px 0 16px' }} />

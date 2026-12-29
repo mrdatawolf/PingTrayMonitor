@@ -7,7 +7,7 @@ import {
 
 export const PROBLEM_ROWS = 5;
 export const TILES = 12;
-export const HISTORY_ROWS = 4;
+export const HISTORY_ROWS = 6;
 // What to go through while nothing is wrong.
 export const VIEWS = ['details', 'both', 'history'];
 const PAGE_MS = 8000;
@@ -95,8 +95,9 @@ export function createLcdModel() {
   }
 
   // `history` is from lcdHistory (history.mjs), or null while there is none;
-  // the tiles are shown then, whatever the view.
-  return function build(items, connectionState, now, history = null, view = 'both') {
+  // the tiles are shown then, whatever the view. `hideFull` leaves out the
+  // rows that say 100%.
+  return function build(items, connectionState, now, history = null, { view = 'both', hideFull = false } = {}) {
     const clock = new Date(now).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     // Old data must never look healthy, so nothing is shown from it.
     if (connectionState === 'black') return { screen: 'message', tone: 'red', title: 'Broker unreachable', detail: 'Trying to reconnect', clock };
@@ -155,7 +156,8 @@ export function createLcdModel() {
     // only one of them.
     const tiles = entries.sort((a, b) =>
       TILE_ORDER.indexOf(a.status) - TILE_ORDER.indexOf(b.status) || a.name.localeCompare(b.name));
-    const historyPages = history && view !== 'details' ? pageCount(history.rows, HISTORY_ROWS) : 0;
+    const rows = (history?.rows || []).filter((r) => !hideFull || r.uptime !== '100%');
+    const historyPages = history && view !== 'details' ? pageCount(rows, HISTORY_ROWS) : 0;
     const tilePages = historyPages && view === 'history' ? 0 : pageCount(tiles, TILES);
     const pages = tilePages + historyPages;
     const at = pageAt(now) % pages;
@@ -163,7 +165,8 @@ export function createLcdModel() {
     if (at >= tilePages) {
       return {
         ...general, screen: 'history', title: history.title,
-        rows: page(history.rows, HISTORY_ROWS, at - tilePages).shown,
+        rows: page(rows, HISTORY_ROWS, at - tilePages).shown,
+        ...(rows.length ? {} : { note: `All ${history.rows.length} at 100% uptime` }),
       };
     }
     return {

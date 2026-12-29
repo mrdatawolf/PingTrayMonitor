@@ -75,20 +75,23 @@ const screens = {
 
   history(m) {
     header(m, m.title, COLORS[m.tone] || COLORS.grey, m.tone === 'grey' ? '#ffffff' : '#101010');
+    if (m.note) text(m.note, canvas.width / 2, 168, 30, INK, { align: 'center', bold: true, max: canvas.width - 24 });
     m.rows.forEach((r, i) => {
-      const y = 45 + i * 63;
+      const y = 45 + i * 42;
       g.fillStyle = PANEL;
-      g.fillRect(6, y, canvas.width - 12, 59);
-      text(r.name, 18, y + 12, 17, INK, { bold: true, max: 340 });
-      text(r.uptime, canvas.width - 18, y + 12, 17, INK, { align: 'right', bold: true });
+      g.fillRect(6, y, canvas.width - 12, 39);
+      text(r.name, 18, y + 11, 16, INK, { bold: true, max: 260 });
+      const nameEnd = 18 + Math.min(260, g.measureText(r.name).width);
+      text(r.uptime, canvas.width - 18, y + 11, 16, INK, { align: 'right', bold: true });
+      const detailEnd = canvas.width - 18 - g.measureText(r.uptime).width - 10;
+      text(r.detail, detailEnd, y + 11, 13, DIM, { align: 'right', max: detailEnd - nameEnd - 10 });
       // What's left dark wasn't recorded.
       g.fillStyle = '#000000';
-      g.fillRect(18, y + 23, canvas.width - 36, 18);
+      g.fillRect(18, y + 21, canvas.width - 36, 14);
       for (const [x, w, status] of r.strip) {
         g.fillStyle = COLORS[status];
-        g.fillRect(18 + x, y + 23, w, 18);
+        g.fillRect(18 + x, y + 21, w, 14);
       }
-      text(r.detail, 18, y + 50, 13, DIM, { max: 444 });
     });
     footer(m);
   },

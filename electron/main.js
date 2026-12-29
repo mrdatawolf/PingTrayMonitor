@@ -34,6 +34,7 @@ const DEFAULT_SETTINGS = {
   theme: 'dark',
   lcdEnabled: false, // show status on an Arduino LCD (electron/lcd)
   lcdView: 'both', // while all is green: 'details' | 'both' | 'history'
+  lcdHideFull: true, // leave out checks at 100% uptime from the LCD's history
   historyTrim: false, // leave out unrecorded time at the start, in the History window and on the LCD
   removedTopics: [],
   acknowledgedTopics: [], // topicKeys marked "seen" — survive restarts until the item next reports OK
@@ -464,6 +465,7 @@ app.whenReady().then(() => {
   createWindow();
 
   lcd.setView(settings.lcdView);
+  lcd.setHideFull(settings.lcdHideFull);
   if (settings.lcdEnabled) lcd.setEnabled(true);
 
   // Sleep isn't a clean stop for the recorder: mark it so the History view
@@ -574,6 +576,13 @@ ipcMain.handle('lcd:setView', (_e, view) => {
   lcd.setView(view);
   settings = { ...settings, lcdView: lcd.getStatus().view };
   saveSettings(settings);
+  return lcd.getStatus();
+});
+
+ipcMain.handle('lcd:setHideFull', (_e, on) => {
+  settings = { ...settings, lcdHideFull: !!on };
+  saveSettings(settings);
+  lcd.setHideFull(settings.lcdHideFull);
   return lcd.getStatus();
 });
 

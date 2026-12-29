@@ -37,7 +37,7 @@ function row(name, segments, isSubject, { from, to }) {
   const x = (t) => Math.round(((t - from) / (to - from)) * STRIP_WIDTH);
   const detail = [
     ms.red && `Down ${formatDuration(ms.red)}`,
-    ms.yellow && `${isSubject ? 'Down from some locations' : 'Late'} ${formatDuration(ms.yellow)}`,
+    ms.yellow && `${isSubject ? 'Partly down' : 'Late'} ${formatDuration(ms.yellow)}`,
   ].filter(Boolean).join(', ');
   return {
     name,

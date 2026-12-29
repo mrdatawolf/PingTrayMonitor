@@ -21,6 +21,7 @@ export function createLcdController({ getState, getHistory, drawSource, log = ()
   let shown = null;      // the model on the display, as JSON
   let retryAt = 0;
   let view = 'both';
+  let hideFull = true;
   let history = null;
   let historyAt = 0;
   let timer = null;
@@ -73,7 +74,7 @@ export function createLcdController({ getState, getHistory, drawSource, log = ()
     const now = Date.now();
     // Built even with no display, so that it knows since when things are down.
     const { items, connectionState } = getState();
-    const model = build(items, connectionState, now, history, view);
+    const model = build(items, connectionState, now, history, { view, hideFull });
     if (!lcd) {
       if (now < retryAt) return;
       setStatus('Connecting');
@@ -129,9 +130,11 @@ export function createLcdController({ getState, getHistory, drawSource, log = ()
     setEnabled,
     // One of VIEWS. Shows at the next tick.
     setView: (next) => { view = VIEWS.includes(next) ? next : 'both'; },
+    // Whether history leaves out what's at 100%.
+    setHideFull: (on) => { hideFull = !!on; },
     // Reads the history again at the next tick.
     reloadHistory: () => { historyAt = 0; },
-    getStatus: () => ({ enabled, status, view }),
+    getStatus: () => ({ enabled, status, view, hideFull }),
     // Resolves when it's safe to quit.
     stop: () => Promise.race([setEnabled(false), new Promise((r) => setTimeout(r, QUIT_MS))]),
   };
