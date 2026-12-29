@@ -6,6 +6,7 @@ import squirrelStartup from 'electron-squirrel-startup';
 import { icons } from './icons';
 import { createMqttRuntime, aggregateItemsStatus } from '../src/lib/mqttClient.js';
 import { createHistoryStore } from './historyStore.js';
+import { trimToRecorded } from '../src/lib/history.js';
 import { createLcdController } from './lcd/controller.mjs';
 import { HISTORY_MS } from './lcd/history.mjs';
 import lcdDrawSource from './lcd/draw.js?raw';
@@ -32,6 +33,8 @@ const SETTINGS_FILE = path.join(app.getPath('userData'), 'settings.json');
 const DEFAULT_SETTINGS = {
   theme: 'dark',
   lcdEnabled: false, // show status on an Arduino LCD (electron/lcd)
+  lcdView: 'both', // while all is green: 'details' | 'both' | 'history'
+  historyTrim: false, // leave out unrecorded time at the start, in the History window and on the LCD
   removedTopics: [],
   acknowledgedTopics: [], // topicKeys marked "seen" — survive restarts until the item next reports OK
   mqttHost: '24.121.212.206',
@@ -402,6 +405,14 @@ const history = createHistoryStore(
 );
 history.start(currentConnectionState);
 
+// What both the History window and the LCD show.
+async function queryHistory(rangeMs) {
+  const result = await history.query({
+    rangeMs, hidden: runtime.getSnapshot().removedTopics.map((r) => r.topicKey),
+  });
+  return settings.historyTrim ? trimToRecorded(result) : result;
+}
+
 // Connects on creation and reconnects on settings:save. Connection
 // state/items/removed-topics changes flow back through these handlers to
 // update the tray, push to the renderer over IPC, and persist removedTopics.
@@ -435,9 +446,7 @@ const runtime = createMqttRuntime(settings, settings.removedTopics || [], {
 
 const lcd = createLcdController({
   getState: () => ({ items: currentItems, connectionState: currentConnectionState }),
-  getHistory: () => history.query({
-    rangeMs: HISTORY_MS, hidden: runtime.getSnapshot().removedTopics.map((r) => r.topicKey),
-  }),
+  getHistory: () => queryHistory(HISTORY_MS),
   drawSource: lcdDrawSource,
   log: logEvent,
 });
@@ -454,6 +463,7 @@ app.whenReady().then(() => {
   // shows a page that has already rendered (and been health-checked).
   createWindow();
 
+  lcd.setView(settings.lcdView);
   if (settings.lcdEnabled) lcd.setEnabled(true);
 
   // Sleep isn't a clean stop for the recorder: mark it so the History view
@@ -529,13 +539,18 @@ ipcMain.handle('history:open', () => { showHistoryWindow(); return { ok: true };
 ipcMain.handle('history:query', async (_e, rangeMs) => {
   const snapshot = runtime.getSnapshot();
   return {
-    ...(await history.query({
-      rangeMs: clampRange(rangeMs),
-      hidden: snapshot.removedTopics.map((r) => r.topicKey),
-    })),
+    ...(await queryHistory(clampRange(rangeMs))),
     // Currently-acknowledged topics, so the History view can sink them too.
     acknowledged: Object.values(snapshot.items).filter((i) => i.acknowledged).map((i) => i.topicKey),
   };
+});
+ipcMain.handle('history:getTrim', () => !!settings.historyTrim);
+ipcMain.handle('history:setTrim', (_e, on) => {
+  settings = { ...settings, historyTrim: !!on };
+  saveSettings(settings);
+  lcd.reloadHistory();
+  if (historyWindow && !historyWindow.isDestroyed()) historyWindow.webContents.send('history:changed');
+  return settings.historyTrim;
 });
 ipcMain.handle('history:baselines', () => history.baselines());
 ipcMain.handle('history:patterns', (_e, rangeMs) => history.patterns({ rangeMs: clampRange(rangeMs) }));
@@ -553,6 +568,12 @@ ipcMain.handle('lcd:set', (_e, enabled) => {
   settings = { ...settings, lcdEnabled: !!enabled };
   saveSettings(settings);
   lcd.setEnabled(settings.lcdEnabled);
+  return lcd.getStatus();
+});
+ipcMain.handle('lcd:setView', (_e, view) => {
+  lcd.setView(view);
+  settings = { ...settings, lcdView: lcd.getStatus().view };
+  saveSettings(settings);
   return lcd.getStatus();
 });
 

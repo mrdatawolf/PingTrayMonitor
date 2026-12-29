@@ -148,13 +148,30 @@ export async function setAutostart(enabled) {
   return { ok: true, enabled: false };
 }
 
-// The Arduino LCD, which only the desktop app can drive: { enabled, status }.
+// The Arduino LCD, which only the desktop app can drive:
+// { enabled, status, view }.
 export async function getLcd() {
   if (isElectron) return window.electron.getLcd();
-  return { enabled: false, status: 'Off' };
+  return { enabled: false, status: 'Off', view: 'both' };
 }
 
 export async function setLcd(enabled) {
   if (isElectron) return window.electron.setLcd(enabled);
-  return { enabled: false, status: 'Off' };
+  return { enabled: false, status: 'Off', view: 'both' };
+}
+
+// What it goes through while all is green: 'details', 'both' or 'history'.
+export async function setLcdView(view) {
+  if (isElectron) return window.electron.setLcdView(view);
+  return { enabled: false, status: 'Off', view: 'both' };
+}
+
+// Whether history leaves out unrecorded time at its start, in the History
+// window and on the LCD.
+export async function getHistoryTrim() {
+  return isElectron ? window.electron.getHistoryTrim() : false;
+}
+
+export async function setHistoryTrim(on) {
+  return isElectron ? window.electron.setHistoryTrim(on) : false;
 }

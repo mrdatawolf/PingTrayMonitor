@@ -52,10 +52,14 @@ function row(name, segments, isSubject, { from, to }) {
   };
 }
 
-export function historyRows(history) {
+export function lcdHistory(history) {
+  if (!history.coverage.length) return null;
+  const span = history.to - history.from;
   // Servers are left out: when one goes silent, its checks' strips show it.
-  return history.groups.filter((g) => g.type !== 'heartbeat').flatMap((g) => (
+  const rows = history.groups.filter((g) => g.type !== 'heartbeat').flatMap((g) => (
     g.type === 'connections_status'
       ? [row(g.label, combine(g, history.to), g.series.length > 1, history)]
       : g.series.map((s) => row(s.label, s.segments, false, history))));
+  const title = HISTORY_MS - span < 10 * 60_000 ? 'Last 24 hours' : `Last ${formatDuration(span)}`;
+  return rows.length ? { title, rows } : null;
 }

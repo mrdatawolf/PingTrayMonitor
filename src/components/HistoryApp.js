@@ -1294,7 +1294,8 @@ export default function HistoryApp() {
   useEffect(() => {
     load();
     const id = setInterval(load, REFRESH_MS);
-    return () => clearInterval(id);
+    const stopListening = window.electron?.onHistoryChanged?.(load);
+    return () => { clearInterval(id); stopListening?.(); };
   }, [load]);
 
   const groups = useMemo(() => {

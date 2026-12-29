@@ -13,7 +13,8 @@ export default function Settings({ onSaved }) {
   const [testing, setTesting] = useState(false);
   const [autostart, setAutostartState] = useState(false);
   const [autostartLoading, setAutostartLoading] = useState(false);
-  const [lcd, setLcdState] = useState({ enabled: false, status: 'Off' });
+  const [lcd, setLcdState] = useState({ enabled: false, status: 'Off', view: 'both' });
+  const [historyTrim, setHistoryTrim] = useState(false);
   const setStoreSettings = useSettingsStore((s) => s.setSettings);
   const storeSettings = useSettingsStore((s) => s);
   const mode = useSettingsStore((s) => s.theme);
@@ -32,6 +33,8 @@ export default function Settings({ onSaved }) {
   useEffect(() => {
     runtime.getAutostart().then(setAutostartState);
   }, []);
+
+  useEffect(() => { runtime.getHistoryTrim().then(setHistoryTrim); }, []);
 
   // Its status changes by itself, as the display is found or unplugged.
   useEffect(() => {
@@ -195,12 +198,41 @@ export default function Settings({ onSaved }) {
         </div>
       )}
       {isElectron && (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 16 }}>
+          <span style={{ fontSize: 12, color: c.textBody }}>
+            Start history where recording starts
+            <div style={{ fontSize: 11, color: c.textTertiary }}>
+              Hides the empty part at the left of the bars, in the History window and on the LCD.
+            </div>
+          </span>
+          <Switch checked={historyTrim} onChange={(on) => runtime.setHistoryTrim(on).then(setHistoryTrim)} size="small" />
+        </div>
+      )}
+      {isElectron && (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
           <span style={{ fontSize: 12, color: c.textBody }}>
             Show status on an Arduino LCD
             {lcd.enabled && <div style={{ fontSize: 11, color: c.textTertiary }}>{lcd.status}</div>}
           </span>
           <Switch checked={lcd.enabled} onChange={(on) => runtime.setLcd(on).then(setLcdState)} size="small" />
+        </div>
+      )}
+      {isElectron && lcd.enabled && (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 16 }}>
+          <span style={{ fontSize: 12, color: c.textBody }}>
+            LCD shows
+            <div style={{ fontSize: 11, color: c.textTertiary }}>While all is green. Problems always take over.</div>
+          </span>
+          <Segmented
+            size="small"
+            value={lcd.view}
+            onChange={(view) => runtime.setLcdView(view).then(setLcdState)}
+            options={[
+              { label: 'Details', value: 'details' },
+              { label: 'Both', value: 'both' },
+              { label: 'History', value: 'history' },
+            ]}
+          />
         </div>
       )}
       <Divider style={{ borderColor: c.borderSubtle, margin: '4px 0 16px' }} />

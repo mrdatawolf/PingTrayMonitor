@@ -231,7 +231,10 @@ same rules as the tray icon:
   and for how long. A `+` after the time means it was already like that when
   the app started.
 - **All green:** tiles with each check's latest value, then each check's last
-  24 hours, three at a time, and around again. Dark parts weren't recorded.
+  24 hours, three at a time, and around again. **LCD shows** in Settings limits
+  this to **Details** or **History**. Dark parts
+  weren't recorded; **Start history where recording starts** in Settings hides
+  the one at the start, here and in the History window.
 - **Broker unreachable or connecting:** says so instead of showing old data.
 
 The Uno is found by its USB ID. On Linux your user needs access to serial

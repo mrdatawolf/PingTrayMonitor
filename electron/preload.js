@@ -25,9 +25,10 @@ contextBridge.exposeInMainWorld('electron', {
   getAutostart: () => ipcRenderer.invoke('autostart:get'),
   setAutostart: (enabled) => ipcRenderer.invoke('autostart:set', enabled),
 
-  // Arduino LCD: { enabled, status }
+  // Arduino LCD: { enabled, status, view }
   getLcd: () => ipcRenderer.invoke('lcd:get'),
   setLcd: (enabled) => ipcRenderer.invoke('lcd:set', enabled),
+  setLcdView: (view) => ipcRenderer.invoke('lcd:setView', view),
 
   // Light / dark mode
   getTheme: () => ipcRenderer.invoke('theme:get'),
@@ -36,6 +37,14 @@ contextBridge.exposeInMainWorld('electron', {
   // History window
   openHistory:       ()                => ipcRenderer.invoke('history:open'),
   getHistory:        (rangeMs)         => ipcRenderer.invoke('history:query', rangeMs),
+  getHistoryTrim:    ()                => ipcRenderer.invoke('history:getTrim'),
+  setHistoryTrim:    (on)              => ipcRenderer.invoke('history:setTrim', on),
+  // Returns a function that stops listening.
+  onHistoryChanged:  (cb) => {
+    const listener = () => cb();
+    ipcRenderer.on('history:changed', listener);
+    return () => ipcRenderer.removeListener('history:changed', listener);
+  },
   getHistoryBaselines: ()               => ipcRenderer.invoke('history:baselines'),
   getHistoryPatterns:  (rangeMs)        => ipcRenderer.invoke('history:patterns', rangeMs),
   getHistorySamples: (keys, from, to)  => ipcRenderer.invoke('history:samples', keys, from, to), // → { topicKey: samples[] }

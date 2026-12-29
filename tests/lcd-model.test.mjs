@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createLcdModel, formatDuration } from '../electron/lcd/model.mjs';
-import { historyRows, STRIP_WIDTH } from '../electron/lcd/history.mjs';
-import { buildHistory } from '../src/lib/history.js';
+import { lcdHistory, STRIP_WIDTH } from '../electron/lcd/history.mjs';
+import { buildHistory, trimToRecorded } from '../src/lib/history.js';
 
 const NOW = Date.parse('2026-01-01T12:00:00Z');
 const MIN = 60_000;
@@ -76,17 +76,24 @@ test('one of several locations down is a warning', () => {
 test('when all is green, tiles are followed by history, three at a time', () => {
   const build = createLcdModel();
   const all = items(...Array.from({ length: 13 }, (_, i) => check(`c${i}`)));
-  const rows = Array.from({ length: 7 }, (_, i) => ({ name: `h${i}` }));
+  const history = { title: 'Last 5h 0m', rows: Array.from({ length: 7 }, (_, i) => ({ name: `h${i}` })) };
   const start = Math.ceil(NOW / 40_000) * 40_000; // 5 pages of 8 seconds
-  const shown = [0, 1, 2, 3, 4, 5].map((i) => build(all, 'live', start + i * 8000, rows));
+  const shown = [0, 1, 2, 3, 4, 5].map((i) => build(all, 'live', start + i * 8000, history));
   assert.deepEqual(shown.map((m) => m.screen), ['tiles', 'tiles', 'history', 'history', 'history', 'tiles']);
   assert.deepEqual(shown.slice(2, 5).map((m) => m.rows.length), [3, 3, 1]);
   assert.deepEqual([shown[4].page, shown[4].pages], [5, 5]);
-  assert.equal(build(items(check('a', { available: false })), 'live', start + 16_000, rows).screen, 'problems');
+  assert.equal(shown[2].title, 'Last 5h 0m');
+  const screens = (view, h = history) => new Set([0, 1, 2, 3, 4, 5].map((i) => build(all, 'live', start + i * 8000, h, view).screen));
+  assert.deepEqual([...screens('details')], ['tiles']);
+  assert.deepEqual([...screens('history')], ['history']);
+  assert.deepEqual([...screens('history', null)], ['tiles']); // none recorded yet
+  for (const view of ['details', 'both', 'history']) {
+    assert.equal(build(items(check('a', { available: false })), 'live', start, history, view).screen, 'problems');
+  }
 });
 
 test('history rows combine locations by majority', () => {
-  const from = NOW - 100 * MIN;
+  const from = NOW - 100 * MIN; // when recording starts
   const meta = Object.fromEntries(['a', 'b', 'c'].map((l) => [`connections/s/${l}/x/1`, {
     type: 'connections_status', label: l, groupId: 'subject:s', groupLabel: 'Fiber', subjectId: 's',
   }]));
@@ -96,11 +103,21 @@ test('history rows combine locations by majority', () => {
   for (const k of [a, b, c]) rows.push({ t: from, k, s: 'green' });
   rows.push({ t: from + 50 * MIN, k: a, s: 'red' }, { t: from + 60 * MIN, k: b, s: 'red' });
   rows.push({ t: from + 70 * MIN, k: a, s: 'green' }, { t: from + 70 * MIN, k: b, s: 'green' });
-  const [row, ...rest] = historyRows(buildHistory(rows, meta, { from, to: NOW, now: NOW }));
+  const full = buildHistory(rows, meta, { from: NOW - 24 * 60 * MIN, to: NOW, now: NOW });
+  const { title, rows: [row, ...rest] } = lcdHistory(trimToRecorded(full));
+  assert.equal(title, 'Last 1h 40m');
   assert.equal(rest.length, 0);
   assert.deepEqual([row.name, row.uptime, row.detail], ['Fiber', '90.0%', 'Down 10m, Down from some locations 10m']);
   assert.ok(row.strip.every(([x, w]) => x >= 0 && x + w <= STRIP_WIDTH));
   assert.equal(row.strip.at(-1)[2], 'red');
+  // The bar is filled from edge to edge.
+  assert.equal(Math.min(...row.strip.map(([x]) => x)), 0);
+  assert.equal(Math.max(...row.strip.map(([x, w]) => x + w)), STRIP_WIDTH);
+  // Untrimmed, it's a full day with the same numbers, and empty at the left.
+  const day = lcdHistory(full);
+  assert.deepEqual([day.title, day.rows[0].uptime], ['Last 24 hours', '90.0%']);
+  assert.ok(Math.min(...day.rows[0].strip.map(([x]) => x)) > STRIP_WIDTH * 0.9);
+  assert.equal(lcdHistory(trimToRecorded(buildHistory([], meta, { from, to: NOW, now: NOW }))), null);
 });
 
 test('long lists are paged', () => {
