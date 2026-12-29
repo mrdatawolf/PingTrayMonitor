@@ -73,15 +73,15 @@ test('one of several locations down is a warning', () => {
   assert.deepEqual(m.rows.map((r) => [r.name, r.status, r.detail]), [['Fiber', 'orange', 'Down from 1 of 3 locations']]);
 });
 
-test('when all is green, tiles are followed by history, three at a time', () => {
+test('when all is green, tiles are followed by history, four at a time', () => {
   const build = createLcdModel();
   const all = items(...Array.from({ length: 13 }, (_, i) => check(`c${i}`)));
   const history = { title: 'Last 5h 0m', rows: Array.from({ length: 7 }, (_, i) => ({ name: `h${i}` })) };
-  const start = Math.ceil(NOW / 40_000) * 40_000; // 5 pages of 8 seconds
+  const start = Math.ceil(NOW / 32_000) * 32_000; // 4 pages of 8 seconds
   const shown = [0, 1, 2, 3, 4, 5].map((i) => build(all, 'live', start + i * 8000, history));
-  assert.deepEqual(shown.map((m) => m.screen), ['tiles', 'tiles', 'history', 'history', 'history', 'tiles']);
-  assert.deepEqual(shown.slice(2, 5).map((m) => m.rows.length), [3, 3, 1]);
-  assert.deepEqual([shown[4].page, shown[4].pages], [5, 5]);
+  assert.deepEqual(shown.map((m) => m.screen), ['tiles', 'tiles', 'history', 'history', 'tiles', 'tiles']);
+  assert.deepEqual(shown.slice(2, 4).map((m) => m.rows.length), [4, 3]);
+  assert.deepEqual([shown[3].page, shown[3].pages], [4, 4]);
   assert.equal(shown[2].title, 'Last 5h 0m');
   const screens = (view, h = history) => new Set([0, 1, 2, 3, 4, 5].map((i) => build(all, 'live', start + i * 8000, h, view).screen));
   assert.deepEqual([...screens('details')], ['tiles']);

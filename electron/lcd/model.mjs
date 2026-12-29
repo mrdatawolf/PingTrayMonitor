@@ -7,7 +7,7 @@ import {
 
 export const PROBLEM_ROWS = 5;
 export const TILES = 12;
-export const HISTORY_ROWS = 3;
+export const HISTORY_ROWS = 4;
 // What to go through while nothing is wrong.
 export const VIEWS = ['details', 'both', 'history'];
 const PAGE_MS = 8000;

@@ -76,19 +76,19 @@ const screens = {
   history(m) {
     header(m, m.title, COLORS[m.tone] || COLORS.grey, m.tone === 'grey' ? '#ffffff' : '#101010');
     m.rows.forEach((r, i) => {
-      const y = 45 + i * 83;
+      const y = 45 + i * 63;
       g.fillStyle = PANEL;
-      g.fillRect(6, y, canvas.width - 12, 79);
-      text(r.name, 18, y + 15, 18, INK, { bold: true, max: 340 });
-      text(r.uptime, canvas.width - 18, y + 15, 18, INK, { align: 'right', bold: true });
+      g.fillRect(6, y, canvas.width - 12, 59);
+      text(r.name, 18, y + 12, 17, INK, { bold: true, max: 340 });
+      text(r.uptime, canvas.width - 18, y + 12, 17, INK, { align: 'right', bold: true });
       // What's left dark wasn't recorded.
       g.fillStyle = '#000000';
-      g.fillRect(18, y + 29, canvas.width - 36, 26);
+      g.fillRect(18, y + 23, canvas.width - 36, 18);
       for (const [x, w, status] of r.strip) {
         g.fillStyle = COLORS[status];
-        g.fillRect(18 + x, y + 29, w, 26);
+        g.fillRect(18 + x, y + 23, w, 18);
       }
-      text(r.detail, 18, y + 67, 14, DIM, { max: 444 });
+      text(r.detail, 18, y + 50, 13, DIM, { max: 444 });
     });
     footer(m);
   },
