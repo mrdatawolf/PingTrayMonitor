@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import mqtt from 'mqtt';
-import { Form, Input, InputNumber, Button, Divider, message, Select, Switch, Segmented } from 'antd';
+import { Form, Input, InputNumber, Button, Divider, message, Select, Switch, Segmented, AutoComplete } from 'antd';
 import { SaveOutlined, PlusOutlined, DeleteOutlined, MoonOutlined, SunOutlined, ApiOutlined } from '@ant-design/icons';
 import { useSettingsStore, useMonitorStore } from '../store';
 import { getColors } from '../theme';
@@ -13,7 +13,11 @@ export default function Settings({ onSaved }) {
   const [testing, setTesting] = useState(false);
   const [autostart, setAutostartState] = useState(false);
   const [autostartLoading, setAutostartLoading] = useState(false);
-  const [lcd, setLcdState] = useState({ enabled: false, status: 'Off', view: 'both', hideFull: true });
+  const [lcd, setLcdState] = useState(runtime.NO_LCD);
+  const [lcdChecking, setLcdChecking] = useState(false);
+  const [lcdPorts, setLcdPorts] = useState([]);
+  const [portDraft, setPortDraft] = useState(null); // while it's being typed
+  const lcdBusy = useRef(false);
   const [historyTrim, setHistoryTrim] = useState(false);
   const setStoreSettings = useSettingsStore((s) => s.setSettings);
   const storeSettings = useSettingsStore((s) => s);
@@ -44,6 +48,25 @@ export default function Settings({ onSaved }) {
     const timer = setInterval(refresh, 2000);
     return () => clearInterval(timer);
   }, [isElectron]);
+
+  // Both of these wait for the display to answer, which takes a few seconds.
+  async function changeLcd(change) {
+    if (lcdBusy.current) return;
+    lcdBusy.current = true;
+    setLcdChecking(true);
+    try {
+      setLcdState(await change());
+    } finally {
+      lcdBusy.current = false;
+      setLcdChecking(false);
+      setPortDraft(null);
+    }
+  }
+
+  function changeLcdPort(port) {
+    if (port.trim() === lcd.port) setPortDraft(null);
+    else changeLcd(() => runtime.setLcdPort(port));
+  }
 
   async function toggleAutostart(checked) {
     setAutostartLoading(true);
@@ -209,12 +232,48 @@ export default function Settings({ onSaved }) {
         </div>
       )}
       {isElectron && (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 16 }}>
           <span style={{ fontSize: 12, color: c.textBody }}>
             Show status on an Arduino LCD
-            {lcd.enabled && <div style={{ fontSize: 11, color: c.textTertiary }}>{lcd.status}</div>}
+            {lcdChecking && <div style={{ fontSize: 11, color: c.textTertiary }}>Checking the Arduino…</div>}
+            {!lcdChecking && lcd.enabled && <div style={{ fontSize: 11, color: c.textTertiary }}>{lcd.status}</div>}
+            {!lcdChecking && lcd.problem && (
+              <div role="alert" style={{ fontSize: 11 }}>
+                <div style={{ color: '#ff4d4f' }}>{lcd.problem.message}</div>
+                <div style={{ color: c.textTertiary }}>{lcd.problem.hint}</div>
+              </div>
+            )}
           </span>
-          <Switch checked={lcd.enabled} onChange={(on) => runtime.setLcd(on).then(setLcdState)} size="small" />
+          <Switch checked={lcd.enabled} loading={lcdChecking} onChange={(on) => changeLcd(() => runtime.setLcd(on))} size="small" />
+        </div>
+      )}
+      {isElectron && (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 16 }}>
+          <span style={{ fontSize: 12, color: c.textBody }}>
+            Arduino serial port
+            <div style={{ fontSize: 11, color: c.textTertiary }}>Leave empty to find it automatically, or pick or type one.</div>
+          </span>
+          <AutoComplete
+            size="small"
+            style={{ width: 200, flex: '0 0 auto' }}
+            popupMatchSelectWidth={false}
+            placeholder="Automatic"
+            aria-label="Arduino serial port"
+            allowClear
+            disabled={lcdChecking}
+            defaultActiveFirstOption={false}
+            value={portDraft ?? lcd.port}
+            options={lcdPorts.map((p) => ({
+              value: p.path,
+              label: [p.path, p.isUno ? 'Arduino Uno' : p.name].filter(Boolean).join(' – '),
+            }))}
+            onFocus={() => runtime.getLcdPorts().then(setLcdPorts)}
+            onChange={(value) => setPortDraft(value ?? '')}
+            onSelect={changeLcdPort}
+            onClear={() => changeLcdPort('')}
+            onBlur={() => { if (portDraft !== null) changeLcdPort(portDraft); }}
+            onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); }}
+          />
         </div>
       )}
       {isElectron && lcd.enabled && (

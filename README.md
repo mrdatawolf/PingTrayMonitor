@@ -238,10 +238,16 @@ same rules as the tray icon:
   at the start, here and in the History window.
 - **Broker unreachable or connecting:** says so instead of showing old data.
 
-The Uno is found by its USB ID. On Linux your user needs access to serial
-ports (usually the `dialout` group). `npm run lcd:test` draws a test picture;
+Turning it on first checks that the Arduino is there and answers with the right
+version of the sketch. If not, it stays off and says what to do. Once on, it
+reconnects by itself when unplugged, also after a restart of the app.
+
+The Uno is found by its USB ID. Copies with another USB chip aren't: pick or
+type their port in **Arduino serial port**. Checking a port restarts the board
+on it. On Linux, `/dev/ttyACM0` and the like can change when things are plugged
+in again; the names in `/dev/serial/by-id` don't. On Linux your user also needs
+access to serial ports (usually the `dialout` group). `npm run lcd:test` draws a test picture;
 turn the setting off first, as only one program can use the Uno at a time.
-The Windows installer doesn't include the serial library yet.
 
 ### Stale Entry Cleanup
 

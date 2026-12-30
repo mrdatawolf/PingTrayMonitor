@@ -8,6 +8,7 @@ import { createMqttRuntime, aggregateItemsStatus } from '../src/lib/mqttClient.j
 import { createHistoryStore } from './historyStore.js';
 import { trimToRecorded } from '../src/lib/history.js';
 import { createLcdController } from './lcd/controller.mjs';
+import { listPorts } from './lcd/uno.mjs';
 import { HISTORY_MS } from './lcd/history.mjs';
 import lcdDrawSource from './lcd/draw.js?raw';
 
@@ -33,6 +34,7 @@ const SETTINGS_FILE = path.join(app.getPath('userData'), 'settings.json');
 const DEFAULT_SETTINGS = {
   theme: 'dark',
   lcdEnabled: false, // show status on an Arduino LCD (electron/lcd)
+  lcdPort: '', // its serial port; '' finds the Uno by its USB ID
   lcdView: 'both', // while all is green: 'details' | 'both' | 'history'
   lcdHideFull: true, // leave out checks at 100% uptime from the LCD's history
   historyTrim: false, // leave out unrecorded time at the start, in the History window and on the LCD
@@ -449,6 +451,7 @@ const lcd = createLcdController({
   getState: () => ({ items: currentItems, connectionState: currentConnectionState }),
   getHistory: () => queryHistory(HISTORY_MS),
   drawSource: lcdDrawSource,
+  BrowserWindow,
   log: logEvent,
 });
 
@@ -466,7 +469,9 @@ app.whenReady().then(() => {
 
   lcd.setView(settings.lcdView);
   lcd.setHideFull(settings.lcdHideFull);
-  if (settings.lcdEnabled) lcd.setEnabled(true);
+  lcd.setPort(settings.lcdPort).then(() => {
+    if (settings.lcdEnabled) lcd.resume();
+  });
 
   // Sleep isn't a clean stop for the recorder: mark it so the History view
   // shows the gap, then resume with the current broker state.
@@ -566,12 +571,21 @@ ipcMain.handle('autostart:get', () => getAutostart());
 ipcMain.handle('autostart:set', (_e, enabled) => ({ ok: true, enabled: setAutostart(!!enabled) }));
 
 ipcMain.handle('lcd:get', () => lcd.getStatus());
-ipcMain.handle('lcd:set', (_e, enabled) => {
-  settings = { ...settings, lcdEnabled: !!enabled };
+// Resolves once it's known whether a display answers; only then is it on.
+ipcMain.handle('lcd:set', async (_e, enabled) => {
+  if (enabled) await lcd.enable();
+  else await lcd.disable();
+  settings = { ...settings, lcdEnabled: lcd.getStatus().enabled };
   saveSettings(settings);
-  lcd.setEnabled(settings.lcdEnabled);
   return lcd.getStatus();
 });
+ipcMain.handle('lcd:setPort', async (_e, port) => {
+  await lcd.setPort(port);
+  settings = { ...settings, lcdPort: lcd.getStatus().port };
+  saveSettings(settings);
+  return lcd.getStatus();
+});
+ipcMain.handle('lcd:ports', () => listPorts().catch(() => []));
 ipcMain.handle('lcd:setView', (_e, view) => {
   lcd.setView(view);
   settings = { ...settings, lcdView: lcd.getStatus().view };

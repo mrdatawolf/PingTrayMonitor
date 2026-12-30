@@ -4,13 +4,49 @@ const { FusesPlugin } = require('@electron-forge/plugin-fuses');
 const { FuseV1Options, FuseVersion } = require('@electron/fuses');
 const packageJson = require('./package.json');
 
+// The Vite plugin packages only what it bundled. Native modules can't be
+// bundled, so these are copied, along with what they need.
+const NATIVE_MODULES = ['serialport'];
+
+function copyModules(names, from, buildPath, target, done = new Set()) {
+  for (const name of names) {
+    // Found as Node does: in the nearest node_modules, going up.
+    let base = from;
+    while (!fs.existsSync(path.join(base, 'node_modules', name, 'package.json'))) {
+      if (base === __dirname) throw new Error(`${name} isn't installed: run "npm ci"`);
+      base = path.dirname(base);
+    }
+    const dir = path.join(base, 'node_modules', name);
+    if (done.has(dir)) continue;
+    done.add(dir);
+    const native = fs.existsSync(path.join(dir, 'binding.gyp'));
+    fs.cpSync(dir, path.join(buildPath, path.relative(__dirname, dir)), {
+      recursive: true,
+      filter: (file) => {
+        const [top, prebuild] = path.relative(dir, file).split(path.sep);
+        // Not what was compiled for this computer, nor what's for others.
+        // Names are like win32-x64 or darwin-x64+arm64.
+        if (top === 'prebuilds' && prebuild) {
+          const [platform, archs] = prebuild.split('-');
+          return platform === target.platform && archs.split('+').includes(target.arch);
+        }
+        const compiled = native && (top === 'build' || top === 'bin');
+        return top !== 'node_modules' && !compiled;
+      },
+    });
+    const { dependencies = {} } = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
+    copyModules(Object.keys(dependencies), dir, buildPath, target, done);
+  }
+}
+
 module.exports = {
   packagerConfig: {
     name: 'PingTrayMonitor',
     appId: 'com.biztech.ping-tray-monitor',
-    asar: true,
+    asar: { unpack: '**/*.node' }, // Windows can't load these from inside the archive
   },
-  rebuildConfig: {},
+  // It comes with builds that work in Electron, so no compiler is needed.
+  rebuildConfig: { ignoreModules: ['@serialport/bindings-cpp'] },
   makers: [
     {
       name: '@electron-forge/maker-squirrel',
@@ -52,6 +88,9 @@ module.exports = {
     }),
   ],
   hooks: {
+    packageAfterCopy: async (_config, buildPath, _electronVersion, platform, arch) => {
+      copyModules(NATIVE_MODULES, __dirname, buildPath, { platform, arch });
+    },
     postMake: async (forgeConfig, makeResults) => {
       const distributeDir = path.resolve(__dirname, 'distribute');
       fs.mkdirSync(distributeDir, { recursive: true });

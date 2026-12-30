@@ -17,12 +17,54 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Loaded on demand: it's a native module, and the app must still start
 // where it isn't available.
-const loadSerialPort = async () => (await import('serialport')).SerialPort;
+const loadSerialPort = async () => {
+  try {
+    return (await import('serialport')).SerialPort;
+  } catch (err) {
+    throw problem('NO_LIBRARY', "This copy of the app can't use serial ports", err);
+  }
+};
+
+const problem = (code, message, cause) => Object.assign(new Error(message, { cause }), { code });
+
+// The USB serial ports: [{ path, name, isUno }], Unos first.
+export async function listPorts() {
+  const ports = await (await loadSerialPort()).list();
+  return ports
+    .filter((p) => p.vendorId)
+    .map((p) => ({
+      path: p.path,
+      name: p.friendlyName || p.manufacturer || '',
+      isUno: UNOS.has(`${p.vendorId}:${p.productId}`.toLowerCase()),
+    }))
+    .sort((a, b) => b.isUno - a.isUno);
+}
 
 export async function findUno() {
-  const ports = await (await loadSerialPort()).list();
-  const uno = ports.find((p) => UNOS.has(`${p.vendorId}:${p.productId}`.toLowerCase()));
-  return uno ? uno.path : null;
+  return (await listPorts()).find((p) => p.isUno)?.path ?? null;
+}
+
+// Why UnoLcd.open() failed, and what to do about it: { message, hint }.
+export function explain(err, platform = process.platform) {
+  const text = err.message || String(err);
+  const busy = { message: 'Another program is using that serial port', hint: 'Close it (the Arduino IDE, or another copy of this app), then try again.' };
+  switch (err.code) {
+    case 'NO_LIBRARY': return { message: text, hint: 'Its serial library is missing or failed to load. Install the latest version, or run "npm ci" if you start the app from its source folder.' };
+    case 'NO_UNO': return { message: text, hint: 'Plug it in with a USB data cable. If it is plugged in already, it may be a copy of the Uno: pick its serial port below.' };
+    case 'NO_SKETCH': return { message: text, hint: 'Check that this is the right port, then upload the Super13 screen sketch to the Arduino.' };
+    case 'WRONG_SKETCH': return { message: text, hint: 'Upload the matching Super13 screen sketch to the Arduino.' };
+    default:
+  }
+  if (/lock|busy|temporarily unavailable/i.test(text)) return busy;
+  if (/permission|access (is )?denied/i.test(text)) {
+    if (platform === 'win32') return busy; // how Windows says so
+    return {
+      message: "You don't have permission to use that serial port",
+      hint: platform === 'linux' ? 'Run "sudo usermod -aG dialout $USER", then log out and in again.' : '',
+    };
+  }
+  if (/no such file|file not found/i.test(text)) return { message: "That serial port doesn't exist", hint: 'Check that the Arduino is plugged in, or pick another port.' };
+  return { message: text, hint: '' };
 }
 
 // Any error closes the connection; open a new one to carry on. `onClose` is
@@ -31,12 +73,13 @@ export class UnoLcd {
   static async open(path, { onClose } = {}) {
     const SerialPort = await loadSerialPort();
     const where = path || await findUno();
-    if (!where) throw new Error('No Arduino Uno found');
+    if (!where) throw problem('NO_UNO', 'No Arduino Uno found');
     const lcd = new UnoLcd(new SerialPort({ path: where, baudRate: BAUD, autoOpen: false }), onClose);
     try {
       await lcd.#start();
     } catch (err) {
       lcd.#fail(err);
+      await lcd.#released; // so that it can be tried again right away
       throw err;
     }
     return lcd;
@@ -99,11 +142,11 @@ export class UnoLcd {
         const found = HELLO.exec(got);
         if (found) resolve(found.slice(1).map(Number));
       };
-      timer = setTimeout(() => this.#fail(new Error("The Uno doesn't have the Super13 screen sketch")), HELLO_MS);
+      timer = setTimeout(() => this.#fail(problem('NO_SKETCH', `No Super13 screen sketch answered on ${this.path}`)), HELLO_MS);
     }).finally(() => clearTimeout(timer));
     const [[version, width, height, room]] = await Promise.all([hello, call('set', { dtr: true, rts: true })]);
     if (version !== SKETCH_VERSION) {
-      throw new Error(`The Uno has version ${version} of the screen sketch, but this needs ${SKETCH_VERSION}`);
+      throw problem('WRONG_SKETCH', `The Uno has version ${version} of the screen sketch, but this needs ${SKETCH_VERSION}`);
     }
     this.width = width;
     this.height = height;

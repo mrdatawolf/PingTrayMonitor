@@ -25,9 +25,11 @@ contextBridge.exposeInMainWorld('electron', {
   getAutostart: () => ipcRenderer.invoke('autostart:get'),
   setAutostart: (enabled) => ipcRenderer.invoke('autostart:set', enabled),
 
-  // Arduino LCD: { enabled, status, view, hideFull }
+  // Arduino LCD: { enabled, status, view, hideFull, port, problem }
   getLcd: () => ipcRenderer.invoke('lcd:get'),
   setLcd: (enabled) => ipcRenderer.invoke('lcd:set', enabled),
+  setLcdPort: (port) => ipcRenderer.invoke('lcd:setPort', port),
+  getLcdPorts: () => ipcRenderer.invoke('lcd:ports'),
   setLcdView: (view) => ipcRenderer.invoke('lcd:setView', view),
   setLcdHideFull: (on) => ipcRenderer.invoke('lcd:setHideFull', on),
 
