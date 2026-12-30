@@ -29,7 +29,7 @@ if [ "$DEMO" = true ]; then
   if command -v node &>/dev/null; then
     echo "[OK]   Node $(node --version)"
   else
-    echo "[FAIL] node not found — install Node.js 18+"
+    echo "[FAIL] node not found — install Node.js 22.13+"
     exit 1
   fi
 
@@ -96,15 +96,14 @@ fi
 # ── Node version ──────────────────────────────────────────────────────────────
 if command -v node &>/dev/null; then
   NODE_VER=$(node --version)
-  NODE_MAJOR=$(echo "$NODE_VER" | sed 's/v\([0-9]*\).*/\1/')
-  if [ "$NODE_MAJOR" -lt 18 ]; then
-    echo "[FAIL] Node $NODE_VER found — version 18+ required"
+  if ! node -e "const [a, b] = process.versions.node.split('.').map(Number); process.exit(a > 22 || (a === 22 && b >= 13) ? 0 : 1)"; then
+    echo "[FAIL] Node $NODE_VER found — version 22.13+ required"
     PASS=false
   else
     echo "[OK]   Node $NODE_VER"
   fi
 else
-  echo "[FAIL] node not found — install Node.js 18+"
+  echo "[FAIL] node not found — install Node.js 22.13+"
   PASS=false
 fi
 

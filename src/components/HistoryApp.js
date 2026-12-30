@@ -409,7 +409,7 @@ function DetailDrawer({ series, data, onClose, c, baseline }) {
 
   return (
     <Drawer
-      open={!!series} onClose={onClose} width={680} destroyOnClose
+      open={!!series} onClose={onClose} size={680} destroyOnHidden
       title={series && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <Dot status={series.lastStatus} c={c} />
@@ -436,7 +436,7 @@ function DetailDrawer({ series, data, onClose, c, baseline }) {
           <div style={{ height: 20 }} />
 
           {!series.hasMetrics && (
-            <Alert type="info" showIcon message="This item doesn't report latency or packet loss — only its up/down status is recorded." style={{ marginBottom: 16 }} />
+            <Alert type="info" showIcon title="This item doesn't report latency or packet loss — only its up/down status is recorded." style={{ marginBottom: 16 }} />
           )}
           {series.hasMetrics && samples == null && <div style={{ textAlign: 'center', padding: 30 }}><Spin /></div>}
           {hasLatency && (
@@ -1382,7 +1382,7 @@ export default function HistoryApp() {
           {!hasBridge && (
             <Empty description="History is only available in the desktop app — it's recorded locally while the app runs." style={{ marginTop: 80 }} />
           )}
-          {error && <Alert type="error" showIcon message="Couldn't load history" description={error} style={{ marginBottom: 16 }} />}
+          {error && <Alert type="error" showIcon title="Couldn't load history" description={error} style={{ marginBottom: 16 }} />}
           {hasBridge && !data && !error && <div style={{ textAlign: 'center', padding: 80 }}><Spin size="large" /></div>}
 
           {data && view === 'sources' && <SourcesView data={data} c={c} onSelect={setSelectedKey} />}

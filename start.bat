@@ -65,7 +65,7 @@ if not exist "node_modules\" (
 REM ── Node version check ─────────────────────────────────────────────────────
 for /f "tokens=*" %%V in ('node --version 2^>nul') do set NODE_VER=%%V
 if "!NODE_VER!"=="" (
-  echo [FAIL] node not found -- install Node.js 18+
+  echo [FAIL] node not found -- install Node.js 22.13+
   set /a ERRORS+=1
 ) else (
   echo [OK]   Node !NODE_VER!

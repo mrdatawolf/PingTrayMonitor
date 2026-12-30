@@ -25,7 +25,7 @@ A lightweight system-tray app for monitoring connection and process health via M
 
 ## Requirements
 
-- Node.js 18+
+- Node.js 22.13+
 - An MQTT broker (e.g. Mosquitto, EMQX, HiveMQ)
 - Ping/process agents publishing JSON payloads to the expected topics
 

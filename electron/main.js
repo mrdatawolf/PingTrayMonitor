@@ -216,8 +216,8 @@ function guardWindow(win, name) {
   });
   wc.on('unresponsive', () => logEvent(`${name}: unresponsive`));
   wc.on('preload-error', (_e, p, err) => logEvent(`${name}: preload error ${p}: ${err?.stack || err}`));
-  wc.on('console-message', (_e, level, message, line, sourceId) => {
-    if (level >= 3) logEvent(`${name}: console error: ${message} (${sourceId}:${line})`);
+  wc.on('console-message', ({ level, message, lineNumber, sourceId }) => {
+    if (level === 'error') logEvent(`${name}: console error: ${message} (${sourceId}:${lineNumber})`);
   });
 
   // The page loaded but React never rendered anything: treat as a failed start.
@@ -286,7 +286,7 @@ function createWindow() {
     show: false,
     titleBarStyle: 'hiddenInset',
     webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
+      preload: path.join(__dirname, 'preload.cjs'),
       nodeIntegration: false,
       contextIsolation: true,
     },
@@ -348,7 +348,7 @@ function showHistoryWindow() {
     autoHideMenuBar: true,
     backgroundColor: settings.theme === 'light' ? '#f0f2f5' : '#141414',
     webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
+      preload: path.join(__dirname, 'preload.cjs'),
       nodeIntegration: false,
       contextIsolation: true,
     },
